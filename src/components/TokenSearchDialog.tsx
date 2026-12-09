@@ -9,6 +9,7 @@ import {
 import { FC, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { I18NNAMESPACE } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Patient } from "@/types/patient";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +17,7 @@ import { apis } from "@/apis";
 import { navigate } from "raviger";
 import { useDebouncedState } from "@/hooks/useDebouncedState";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 type TokenSearchDialogProps = {
   facilityId: string;
@@ -26,6 +28,7 @@ const TokenSearchDialog: FC<TokenSearchDialogProps> = ({
   trigger,
   facilityId,
 }) => {
+  const { t } = useTranslation(I18NNAMESPACE);
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState<number | undefined>();
   const debouncedToken = useDebouncedState(token, 300);
@@ -56,14 +59,13 @@ const TokenSearchDialog: FC<TokenSearchDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        {trigger ?? <Button>Search by Token</Button>}
+        {trigger ?? <Button>{t("search_by_token")}</Button>}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[640px]">
         <DialogHeader>
-          <DialogTitle>Find Patient by Token</DialogTitle>
+          <DialogTitle>{t("find_patient_by_token")}</DialogTitle>
           <DialogDescription>
-            Enter the scan and share token number to fetch and preview the
-            patient.
+            {t("find_patient_by_token_description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -78,6 +80,7 @@ const TokenSearchDialog: FC<TokenSearchDialogProps> = ({
               pattern="[0-9]*"
               maxLength={6}
               placeholder="#"
+              aria-label={t("token_number")}
               className="w-full h-24 px-0 text-center text-gray-500 tracking-widest border-none shadow-none bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 outline-none caret-gray-100 placeholder:text-gray-500 leading-none selection:bg-transparent"
               style={{
                 fontSize: "4rem",
@@ -101,7 +104,8 @@ const TokenSearchDialog: FC<TokenSearchDialogProps> = ({
 
             {!isFetching && isEnabled && isError && (
               <div className="text-sm text-center text-red-600">
-                {(error as { message?: string })?.message || "No patient found"}
+                {(error as { message?: string })?.message ||
+                  t("no_patient_found")}
               </div>
             )}
 

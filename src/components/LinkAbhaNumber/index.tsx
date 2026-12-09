@@ -22,13 +22,16 @@ import { Link } from "raviger";
 import { LinkAbhaForm } from "./LinkAbhaForm";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { User } from "@/types/user";
+import { I18NNAMESPACE } from "@/lib/constants";
 import { apis } from "@/apis";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 type LinkAbhaNumberContextValue = {
   healthFacility?: HealthFacility;
   currentUser?: User;
+  facilityId?: string;
 };
 
 const LinkAbhaNumberContext = createContext<LinkAbhaNumberContextValue>({});
@@ -37,6 +40,7 @@ type LinkAbhaNumberProps = ButtonProps & {
   enforceLinking?: boolean;
   backUrl?: string;
   facilityId?: string;
+  label?: string;
   onSuccess: (abhaNumber: AbhaNumber) => void;
 };
 
@@ -45,11 +49,15 @@ export const LinkAbhaNumber: FC<LinkAbhaNumberProps> = ({
   onSuccess,
   backUrl,
   enforceLinking = false,
-  defaultMode = "existing",
+  label,
   className,
   ...props
 }) => {
-  const [isDrawerOpen, setIsDrawerOpen] = useState(enforceLinking);
+  const { t } = useTranslation(I18NNAMESPACE);
+  const title = label ?? t("generate_link_abha_number");
+  const [isDrawerOpen, setIsDrawerOpen] = useState(
+    enforceLinking && !!facilityId,
+  );
 
   const handleOnSuccess = (abhaNumber: AbhaNumber) => {
     setIsDrawerOpen(false);
@@ -67,11 +75,14 @@ export const LinkAbhaNumber: FC<LinkAbhaNumberProps> = ({
     enabled: !!facilityId,
   });
 
+  const disabled = !facilityId || !healthFacility;
+
   return (
     <LinkAbhaNumberContext.Provider
       value={{
         healthFacility,
         currentUser,
+        facilityId,
       }}
     >
       <Drawer
@@ -79,10 +90,7 @@ export const LinkAbhaNumber: FC<LinkAbhaNumberProps> = ({
         open={isDrawerOpen}
         onOpenChange={setIsDrawerOpen}
       >
-        <DrawerTrigger
-          disabled={!healthFacility}
-          className="abdm-container w-full"
-        >
+        <DrawerTrigger disabled={disabled} className="abdm-container w-full">
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger className="abdm-container w-full">
@@ -94,20 +102,21 @@ export const LinkAbhaNumber: FC<LinkAbhaNumberProps> = ({
                     e.preventDefault();
                     setIsDrawerOpen(true);
                   }}
-                  disabled={!healthFacility}
+                  disabled={disabled}
                   {...props}
                 >
                   <span>
                     <IdCardIcon />
                   </span>
-                  Generate/Link ABHA Number
+                  {title}
                 </Button>
               </TooltipTrigger>
-              {!healthFacility && (
+              {disabled && (
                 <TooltipContent className="abdm-container">
                   <p>
-                    Abha linking is disabled for this facility as it doesn't
-                    have health facility id configured.
+                    {facilityId
+                      ? t("abha_disabled_due_to_no_health_facility")
+                      : t("abha_disabled_due_to_no_facility")}
                   </p>
                 </TooltipContent>
               )}
@@ -119,10 +128,9 @@ export const LinkAbhaNumber: FC<LinkAbhaNumberProps> = ({
             <div className="md:mx-auto max-w-screen md:max-w-md max-md:p-4">
               <DrawerHeader className="flex justify-between items-center max-sm:flex-col">
                 <div className="flex-1">
-                  <DrawerTitle>Generate/Link ABHA Number</DrawerTitle>
+                  <DrawerTitle>{title}</DrawerTitle>
                   <DrawerDescription>
-                    Generate/link patient's ABHA details for easy access to
-                    healthcare services.
+                    {t("link_abha_number_description")}
                   </DrawerDescription>
                 </div>
 
@@ -135,7 +143,7 @@ export const LinkAbhaNumber: FC<LinkAbhaNumberProps> = ({
                     )}
                   >
                     <ChevronLeftIcon className="h-4 w-4" />
-                    Go back
+                    {t("go_back")}
                   </Link>
                 )}
               </DrawerHeader>

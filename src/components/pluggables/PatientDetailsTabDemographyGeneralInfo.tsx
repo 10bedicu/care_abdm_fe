@@ -7,6 +7,8 @@ import { I18NNAMESPACE } from "@/lib/constants";
 import { Patient } from "@/types/patient";
 import { WithMeta } from "@/types/meta";
 import { apis } from "@/apis";
+import { errorMessage } from "@/apis/request";
+import { toast } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
 type PatientDetailsTabDemographyGeneralInfoProps = {
@@ -17,21 +19,25 @@ type PatientDetailsTabDemographyGeneralInfoProps = {
 
 const PatientDetailsTabDemographyGeneralInfo: FC<
   WithMeta<PatientDetailsTabDemographyGeneralInfoProps>
-> = ({ patientId }) => {
+> = ({ patientId, facilityId }) => {
   const { t } = useTranslation(I18NNAMESPACE);
 
   const { data: abhaNumber } = useQuery({
-    queryKey: ["abhaNumber", patientId],
-    queryFn: () => apis.abhaNumber.get(patientId),
-    enabled: !!patientId,
+    queryKey: ["abhaNumber", patientId, facilityId || undefined],
+    queryFn: () => apis.abhaNumber.get(patientId, { facility: facilityId }),
+    enabled: !!patientId && !!facilityId,
   });
 
   const { mutate: downloadAbhaCard } = useMutation({
     mutationFn: (type: "pdf" | "png") => {
       return apis.healthId.getAbhaCard({
         abha_id: abhaNumber?.abha_number,
+        facility: facilityId,
         type,
       });
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_downloading_abha_card")));
     },
     onSuccess: (data, type) => {
       const imageUrl = URL.createObjectURL(data);
@@ -94,7 +100,7 @@ const PatientDetailsTabDemographyGeneralInfo: FC<
             {t("abha_address")}
           </div>
           <div className="mt-1 text-sm font-semibold leading-5 text-gray-900">
-            {abhaNumber.health_id || "-"}
+            {abhaNumber.abha_address || "-"}
           </div>
         </div>
 
