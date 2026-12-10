@@ -9,6 +9,7 @@ import { ShowAbhaProfile } from "../LinkAbhaNumber/ShowAbhaProfile";
 import { UseFormReturn } from "react-hook-form";
 import { WithMeta } from "@/types/meta";
 import { apis } from "@/apis";
+import { errorMessage } from "@/apis/request";
 import { toast } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
@@ -30,8 +31,8 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
   const { t } = useTranslation(I18NNAMESPACE);
 
   const { data: abhaNumber } = useQuery({
-    queryKey: ["abhaNumber", patientId],
-    queryFn: () => apis.abhaNumber.get(patientId!),
+    queryKey: ["abhaNumber", patientId, facilityId],
+    queryFn: () => apis.abhaNumber.get(patientId!, { facility: facilityId }),
     enabled: !!patientId,
     retry: false,
   });
@@ -42,7 +43,7 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
     if (abhaNumber) {
       form.setValue("abha_id", abhaNumber.external_id, setFormValueOpts);
       form.setValue("abha_number", abhaNumber.abha_number, setFormValueOpts);
-      form.setValue("abha_address", abhaNumber.health_id, setFormValueOpts);
+      form.setValue("abha_address", abhaNumber.abha_address, setFormValueOpts);
     }
   }, [abhaNumber, patientName, form]);
 
@@ -55,7 +56,7 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
       }
     },
     onError: (error) => {
-      toast.error(error.message || t("error_linking_abha_number"));
+      toast.error(errorMessage(error, t("error_linking_abha_number")));
     },
   });
 
@@ -70,6 +71,7 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
           mutation?.options.mutationKey?.includes("update_patient")) &&
         mutation?.state.data?.id &&
         form.watch("abha_id") &&
+        facilityId &&
         !abhaNumber?.patient
       ) {
         isFirstSuccess = false;
@@ -77,6 +79,7 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
         linkAbhaNumberAndPatientMutation.mutate({
           patient: mutation.state.data.id,
           abha_number: form.watch("abha_id"),
+          facility: facilityId,
         });
       }
     });
@@ -91,6 +94,9 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
 
       form.setValue("_selected_levels", data.results, setFormValueOpts);
       form.setValue("geo_organization", data.results[0].id, setFormValueOpts);
+    },
+    onError: (error) => {
+      toast.warning(errorMessage(error, t("error_autofilling_district")));
     },
   });
 
@@ -121,15 +127,18 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
             );
             form.setValue(
               "abha_address",
-              abhaNumber.health_id,
+              abhaNumber.abha_address,
               setFormValueOpts,
             );
 
             if (patientId) {
-              linkAbhaNumberAndPatientMutation.mutate({
-                patient: patientId,
-                abha_number: form.getValues("abha_id"),
-              });
+              if (facilityId) {
+                linkAbhaNumberAndPatientMutation.mutate({
+                  patient: patientId,
+                  abha_number: form.getValues("abha_id"),
+                  facility: facilityId,
+                });
+              }
               return;
             }
 
@@ -181,15 +190,12 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
   return (
     <div id="abha-info" className="abdm-container space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">ABHA Info</h2>
-        <div className="text-sm">
-          ABHA ID is part of an ABDM's initiative to enhance patient care and
-          improve patient outcomes.
-        </div>
+        <h2 className="text-lg font-semibold">{t("abha_info")}</h2>
+        <div className="text-sm">{t("abha_info_description")}</div>
       </div>
 
       <div className="space-y-1">
-        <Label>ABHA Number</Label>
+        <Label>{t("abha_number")}</Label>
         <Input
           value={abhaNumber?.abha_number || form.watch("abha_number") || ""}
           disabled
@@ -197,14 +203,16 @@ const PatientRegistrationForm: FC<WithMeta<PatientRegistrationFormProps>> = ({
       </div>
 
       <div className="space-y-1">
-        <Label>ABHA Address</Label>
+        <Label>{t("abha_address")}</Label>
         <Input
-          value={abhaNumber?.health_id || form.watch("abha_address") || ""}
+          value={abhaNumber?.abha_address || form.watch("abha_address") || ""}
           disabled
         />
       </div>
 
-      {abhaProfile && <ShowAbhaProfile abhaNumber={abhaProfile} />}
+      {abhaProfile && (
+        <ShowAbhaProfile abhaNumber={abhaProfile} facilityId={facilityId} />
+      )}
     </div>
   );
 };

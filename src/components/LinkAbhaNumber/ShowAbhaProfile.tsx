@@ -14,26 +14,32 @@ import { AbhaNumber } from "@/types/abhaNumber";
 import { Button } from "../ui/button";
 import { I18NNAMESPACE } from "@/lib/constants";
 import { apis } from "@/apis";
+import { errorMessage } from "@/apis/request";
 import { toast } from "@/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 type ShowAbhaProfileProps = {
   abhaNumber: AbhaNumber;
+  facilityId?: string;
 };
 
 type FormMemory = {
   abhaNumber: AbhaNumber;
 };
 
-export const ShowAbhaProfile: FC<ShowAbhaProfileProps> = ({ abhaNumber }) => {
+export const ShowAbhaProfile: FC<ShowAbhaProfileProps> = ({
+  abhaNumber,
+  facilityId,
+}) => {
+  const { t } = useTranslation(I18NNAMESPACE);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const { currentStep } = useMultiStepForm<FormMemory>(
     [
       {
         id: "show-abha-profile",
-        element: <AbhaProfile {...({} as AbhaProfileProps)} />,
+        element: <AbhaProfile {...({ facilityId } as AbhaProfileProps)} />,
       },
     ],
     {
@@ -56,17 +62,14 @@ export const ShowAbhaProfile: FC<ShowAbhaProfileProps> = ({ abhaNumber }) => {
           <span>
             <IdCardIcon />
           </span>
-          Show ABHA Profile
+          {t("show_abha_profile")}
         </Button>
       </DrawerTrigger>
       <DrawerContent className="abdm-container">
         <div className="md:mx-auto max-w-screen md:max-w-md max-md:p-4 max-h-svh">
           <DrawerHeader>
-            <DrawerTitle>Abha Profile</DrawerTitle>
-            <DrawerDescription>
-              View and manage your ABHA profile details for better healthcare
-              access.
-            </DrawerDescription>
+            <DrawerTitle>{t("abha_profile")}</DrawerTitle>
+            <DrawerDescription>{t("abha_profile_description")}</DrawerDescription>
           </DrawerHeader>
           {currentStep}
         </div>
@@ -76,18 +79,27 @@ export const ShowAbhaProfile: FC<ShowAbhaProfileProps> = ({ abhaNumber }) => {
 };
 
 export type AbhaProfileProps = InjectedStepProps<FormMemory> & {
+  facilityId?: string;
   onSuccess?: (abhaNumber: AbhaNumber) => void;
 };
 
-export const AbhaProfile: FC<AbhaProfileProps> = ({ memory, onSuccess }) => {
+export const AbhaProfile: FC<AbhaProfileProps> = ({
+  memory,
+  facilityId,
+  onSuccess,
+}) => {
   const { t } = useTranslation(I18NNAMESPACE);
 
   const { mutate: downloadAbhaCard } = useMutation({
     mutationFn: (type: "pdf" | "png") => {
       return apis.healthId.getAbhaCard({
         abha_id: memory?.abhaNumber.abha_number,
+        facility: facilityId,
         type,
       });
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_downloading_abha_card")));
     },
     onSuccess: (data, type) => {
       const imageUrl = URL.createObjectURL(data);
@@ -152,7 +164,7 @@ export const AbhaProfile: FC<AbhaProfileProps> = ({ memory, onSuccess }) => {
                 <h4 className="text-xs text-secondary-700">
                   {t("abha_address")}
                 </h4>
-                <p>{memory?.abhaNumber.health_id ?? "-"}</p>
+                <p>{memory?.abhaNumber.abha_address ?? "-"}</p>
               </div>
               <div>
                 <h4 className="text-xs text-secondary-700">{t("full_name")}</h4>
@@ -186,7 +198,7 @@ export const AbhaProfile: FC<AbhaProfileProps> = ({ memory, onSuccess }) => {
                 <h4 className="text-xs text-secondary-700">
                   {t("abha_address")}
                 </h4>
-                <p>{memory?.abhaNumber.health_id ?? "-"}</p>
+                <p>{memory?.abhaNumber.abha_address ?? "-"}</p>
               </div>
             </div>
             <div className="grid sm:grid-cols-3 gap-4">

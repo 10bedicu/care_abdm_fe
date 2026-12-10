@@ -2,7 +2,8 @@ import { ConsentArtefact, ConsentRequest } from "@/types/consent";
 import { ChevronDownIcon, Loader2Icon, RefreshCcwIcon } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { APIError } from "@/apis/request";
+import { APIError, errorMessage } from "@/apis/request";
+import { useErrorToast } from "@/hooks/useErrorToast";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { EncounterTabProps } from ".";
@@ -40,7 +41,7 @@ export const AbdmEncounterTab: FC<EncounterTabProps> = ({
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["consents", patient.id],
     queryFn: () =>
       apis.consent.list({
@@ -50,6 +51,7 @@ export const AbdmEncounterTab: FC<EncounterTabProps> = ({
       }),
     enabled: !!patient.id,
   });
+  useErrorToast(error, t("error_fetching_consent_requests"));
 
   if (isLoading) {
     return (
@@ -169,6 +171,9 @@ function ConsentRequestCard({
     onSuccess: (data) => {
       toast.success(data?.detail ?? t("checking_consent_status"));
       toast.warning(t("async_operation_warning"));
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_checking_consent_status")));
     },
   });
 

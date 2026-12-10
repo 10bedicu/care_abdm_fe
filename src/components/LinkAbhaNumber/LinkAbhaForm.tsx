@@ -48,8 +48,10 @@ import { Input } from "@/components/ui/input";
 import { QRCodeSVG } from "qrcode.react";
 import { Textarea } from "@/components/ui/textarea";
 import { apis } from "@/apis";
+import { errorMessage } from "@/apis/request";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/utils";
+import { useErrorToast } from "@/hooks/useErrorToast";
 import { useForm } from "react-hook-form";
 import { useLinkAbhaNumberContext } from ".";
 import { z } from "zod";
@@ -98,6 +100,7 @@ const getIdType = (id: string): IdType => {
 };
 
 export const LinkAbhaForm: FC<LinkAbhaFormProps> = ({ onSuccess }) => {
+  const { facilityId } = useLinkAbhaNumberContext();
   const { currentStep } = useMultiStepForm<FormMemory>(
     [
       {
@@ -158,7 +161,9 @@ export const LinkAbhaForm: FC<LinkAbhaFormProps> = ({ onSuccess }) => {
       },
       {
         id: "show-abha-profile",
-        element: <AbhaProfile {...({ onSuccess } as AbhaProfileProps)} />,
+        element: (
+          <AbhaProfile {...({ onSuccess, facilityId } as AbhaProfileProps)} />
+        ),
       },
     ],
     {
@@ -293,7 +298,10 @@ const EnterIdentifier: FC<EnterIdentifierProps> = ({ setMemory, goTo }) => {
         goTo("verify-aadhaar-with-otp");
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_sending_otp")));
+    },});
 
   const checkAuthMethodsMutation = useMutation({
     mutationFn: apis.healthId.abhaLoginCheckAuthMethods,
@@ -310,7 +318,10 @@ const EnterIdentifier: FC<EnterIdentifierProps> = ({ setMemory, goTo }) => {
         setAuthMethods(methods as (typeof SUPPORTED_AUTH_METHODS)[number][]);
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_fetching_auth_methods")));
+    },});
 
   const sendOtpMutation = useMutation({
     mutationFn: apis.healthId.abhaLoginSendOtp,
@@ -324,7 +335,10 @@ const EnterIdentifier: FC<EnterIdentifierProps> = ({ setMemory, goTo }) => {
         goTo("verify-id");
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_sending_otp")));
+    },});
 
   function onSubmitCreate(values: EnterIdentifierFormValues) {
     sendAadhaarOtpMutation.mutate({
@@ -614,6 +628,7 @@ const VerifyId: FC<VerifyIdProps> = ({
   onSuccess,
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
+  const { facilityId } = useLinkAbhaNumberContext();
 
   const form = useForm<VerifyIdFormValues>({
     resolver: zodResolver(verifyIdFormSchema),
@@ -632,7 +647,10 @@ const VerifyId: FC<VerifyIdProps> = ({
         onSuccess(data.abha_number);
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_verifying_abha_account")));
+    },});
 
   const verifyOtpMutation = useMutation({
     mutationFn: apis.healthId.abhaLoginVerifyOtp,
@@ -652,12 +670,18 @@ const VerifyId: FC<VerifyIdProps> = ({
         return;
       }
 
+      if (!facilityId) return;
+
       verifyUserMutation.mutate({
         transaction_id: data.transaction_id,
         account_id: accounts[0]?.id ?? 0,
+        facility: facilityId,
       });
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_verifying_otp")));
+    },});
 
   const resendOtpMutation = useMutation({
     mutationFn: apis.healthId.abhaLoginSendOtp,
@@ -671,7 +695,10 @@ const VerifyId: FC<VerifyIdProps> = ({
         }));
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_resending_otp")));
+    },});
 
   function onSubmit(values: VerifyIdFormValues) {
     if (!memory?.transactionId) return;
@@ -776,6 +803,7 @@ const ChooseAbhaAccount: FC<ChooseAbhaAccountProps> = ({
   onSuccess,
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
+  const { facilityId } = useLinkAbhaNumberContext();
 
   const accounts = memory?.loginAccounts ?? [];
 
@@ -787,7 +815,10 @@ const ChooseAbhaAccount: FC<ChooseAbhaAccountProps> = ({
         onSuccess(data.abha_number);
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_verifying_abha_account")));
+    },});
 
   return (
     <div className="mt-6 space-y-4">
@@ -807,11 +838,12 @@ const ChooseAbhaAccount: FC<ChooseAbhaAccountProps> = ({
             type="button"
             disabled={verifyUserMutation.isPending}
             onClick={() => {
-              if (!memory?.transactionId) return;
+              if (!memory?.transactionId || !facilityId) return;
 
               verifyUserMutation.mutate({
                 transaction_id: memory.transactionId,
                 account_id: account.id,
+                facility: facilityId,
               });
             }}
             className={cn(
@@ -878,6 +910,7 @@ const VerifyAadhaarWithOtp: FC<VerifyAadhaarWithOtpProps> = ({
   goTo,
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
+  const { facilityId } = useLinkAbhaNumberContext();
 
   const form = useForm<VerifyAadhaarWithOtpFormValues>({
     resolver: zodResolver(verifyAadhaarWithOtpFormSchema),
@@ -903,7 +936,10 @@ const VerifyAadhaarWithOtp: FC<VerifyAadhaarWithOtpProps> = ({
         goTo("handle-existing-abha");
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_verifying_otp")));
+    },});
 
   const resendAadhaarOtpMutation = useMutation({
     mutationFn: apis.healthId.abhaCreateSendAadhaarOtp,
@@ -917,15 +953,19 @@ const VerifyAadhaarWithOtp: FC<VerifyAadhaarWithOtpProps> = ({
         }));
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_resending_otp")));
+    },});
 
   function onSubmit(values: VerifyAadhaarWithOtpFormValues) {
-    if (!memory?.transactionId) return;
+    if (!memory?.transactionId || !facilityId) return;
 
     verifyAadhaarOtpMutation.mutate({
       otp: values.otp,
       mobile: values.mobile,
       transaction_id: memory.transactionId,
+      facility: facilityId,
     });
   }
 
@@ -1066,6 +1106,7 @@ const VerifyAadhaarWithDemographics: FC<VerifyAadhaarWithDemographicsProps> = ({
   goTo,
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
+  const { facilityId } = useLinkAbhaNumberContext();
 
   const form = useForm<VerifyAadhaarWithDemographicsFormValues>({
     resolver: zodResolver(verifyAadhaarWithDemographicsFormSchema),
@@ -1075,16 +1116,18 @@ const VerifyAadhaarWithDemographics: FC<VerifyAadhaarWithDemographicsProps> = ({
     },
   });
 
-  const { data: states } = useQuery({
+  const { data: states, error: statesError } = useQuery({
     queryKey: ["states"],
     queryFn: () => apis.utility.states(),
   });
+  useErrorToast(statesError, t("error_fetching_states"));
 
-  const { data: districts } = useQuery({
+  const { data: districts, error: districtsError } = useQuery({
     queryKey: ["districts", form.watch("state_code")],
     queryFn: () => apis.utility.districts(form.watch("state_code")),
     enabled: !!form.watch("state_code"),
   });
+  useErrorToast(districtsError, t("error_fetching_districts"));
 
   const verifyAadhaarDemographicsMutation = useMutation({
     mutationFn: apis.healthId.abhaCreateVerifyAadhaarDemographics,
@@ -1112,16 +1155,19 @@ const VerifyAadhaarWithDemographics: FC<VerifyAadhaarWithDemographicsProps> = ({
     },
     onError: (error) => {
       form.setError("_aadhaar", {
-        message: error.message,
+        message: errorMessage(error, t("error_verifying_aadhaar_demographics")),
       });
-      toast.error(error.message || t("error_verifying_aadhaar_demographics"));
+      toast.error(
+        errorMessage(error, t("error_verifying_aadhaar_demographics")),
+      );
     },
   });
 
   function onSubmit(values: VerifyAadhaarWithDemographicsFormValues) {
-    if (!memory) return;
+    if (!memory || !facilityId) return;
 
     verifyAadhaarDemographicsMutation.mutate({
+      facility: facilityId,
       transaction_id: memory.transactionId || undefined,
       aadhaar: memory.aadhaarNumber,
       name: values.name,
@@ -1387,6 +1433,7 @@ const VerifyAadhaarWithFace: FC<VerifyAadhaarWithFaceProps> = ({
   goTo,
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
+  const { facilityId } = useLinkAbhaNumberContext();
   const [isPolling, setIsPolling] = useState(false);
   const faceAuthUrl =
     window?.__CARE_PLUGIN_RUNTIME__?.meta?.care_abdm_fe?.config?.faceAuthUrl;
@@ -1419,7 +1466,7 @@ const VerifyAadhaarWithFace: FC<VerifyAadhaarWithFaceProps> = ({
       }
     },
     onError: (error) => {
-      toast.error(error.message || t("error_verifying_aadhaar_face"));
+      toast.error(errorMessage(error, t("error_verifying_aadhaar_face")));
       setMemory((prev) => ({
         ...prev,
         transactionId: "",
@@ -1439,10 +1486,13 @@ const VerifyAadhaarWithFace: FC<VerifyAadhaarWithFaceProps> = ({
             transactionId: data.transaction_id,
           }));
 
+          if (!facilityId) return;
+
           verifyAadhaarFaceMutation.mutate({
             aadhaar: form.getValues("_aadhaar"),
             mobile: form.getValues("mobile"),
             transaction_id: memory?.transactionId,
+            facility: facilityId,
           });
         } else if (data.status === "FAILED") {
           setIsPolling(false);
@@ -1459,7 +1509,7 @@ const VerifyAadhaarWithFace: FC<VerifyAadhaarWithFaceProps> = ({
         ...prev,
         error: error.message,
       }));
-      toast.error(error.message || t("error_capturing_pid_via_face"));
+      toast.error(errorMessage(error, t("error_capturing_pid_via_face")));
     },
   });
 
@@ -1471,7 +1521,10 @@ const VerifyAadhaarWithFace: FC<VerifyAadhaarWithFaceProps> = ({
         setIsPolling(true);
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_initiating_face_auth")));
+    },});
 
   useEffect(() => {
     if (isPolling) {
@@ -1597,6 +1650,7 @@ const VerifyAadhaarWithBio: FC<VerifyAadhaarWithBioProps> = ({
   goTo,
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
+  const { facilityId } = useLinkAbhaNumberContext();
 
   const form = useForm<VerifyAadhaarWithBioFormValues>({
     resolver: zodResolver(verifyAadhaarWithBioFormSchema),
@@ -1626,7 +1680,10 @@ const VerifyAadhaarWithBio: FC<VerifyAadhaarWithBioProps> = ({
         goTo("handle-existing-abha");
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_verifying_aadhaar_bio")));
+    },});
 
   const captureFingerprintMutation = useMutation({
     mutationFn: apis.rdService.capture,
@@ -1639,7 +1696,7 @@ const VerifyAadhaarWithBio: FC<VerifyAadhaarWithBioProps> = ({
 
       if (errorCode !== "0") {
         const errorMessage =
-          respElement.getAttribute("errInfo") ?? "Fingerprint capture failed";
+          respElement.getAttribute("errInfo") ?? t("fingerprint_capture_failed");
         toast.error(errorMessage);
         form.setError("fingerprint_pid", { message: errorMessage });
         return;
@@ -1648,7 +1705,10 @@ const VerifyAadhaarWithBio: FC<VerifyAadhaarWithBioProps> = ({
       form.clearErrors("fingerprint_pid");
       form.setValue("fingerprint_pid", data);
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_capturing_fingerprint")));
+    },});
 
   const captureFingerprintStatus = useMemo(() => {
     if (captureFingerprintMutation.isIdle) {
@@ -1677,11 +1737,14 @@ const VerifyAadhaarWithBio: FC<VerifyAadhaarWithBioProps> = ({
   ]);
 
   function onSubmit(values: VerifyAadhaarWithBioFormValues) {
+    if (!facilityId) return;
+
     verifyAadhaarBioMutation.mutate({
       aadhaar: form.getValues("_aadhaar"),
       fingerprint_pid: values.fingerprint_pid,
       mobile: values.mobile,
       transaction_id: memory?.transactionId || undefined,
+      facility: facilityId,
     });
   }
 
@@ -1872,7 +1935,7 @@ const HandleExistingAbha: FC<HandleExistingAbhaProps> = ({ memory, goTo }) => {
           className="w-full"
           onClick={() => {
             if (!memory?.abhaNumber) {
-              toast.error("No ABHA number found");
+              toast.error(t("no_abha_number_found"));
               return;
             }
             goTo("show-abha-profile");
@@ -1881,7 +1944,7 @@ const HandleExistingAbha: FC<HandleExistingAbhaProps> = ({ memory, goTo }) => {
           {t("use_existing_abha_address")}
         </Button>
         <p className="text-xs text-secondary-800">
-          {memory?.abhaNumber?.health_id}
+          {memory?.abhaNumber?.abha_address}
         </p>
       </div>
     </div>
@@ -1927,7 +1990,10 @@ const LinkMobile: FC<LinkMobileProps> = ({ memory, setMemory, goTo }) => {
         goTo("verify-mobile");
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_sending_otp")));
+    },});
 
   function onSubmit(values: LinkMobileFormValues) {
     if (!memory?.transactionId) return;
@@ -2015,7 +2081,10 @@ const VerifyMobile: FC<VerifyMobileProps> = ({ memory, setMemory, goTo }) => {
         goTo("choose-abha-address");
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_verifying_otp")));
+    },});
 
   const resendMobileOtpMutation = useMutation({
     mutationFn: apis.healthId.abhaCreateLinkMobileNumber,
@@ -2029,7 +2098,10 @@ const VerifyMobile: FC<VerifyMobileProps> = ({ memory, setMemory, goTo }) => {
         }));
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_resending_otp")));
+    },});
 
   function onSubmit(values: VerifyMobileFormValues) {
     if (!memory?.transactionId) return;
@@ -2171,6 +2243,7 @@ const ChooseAbhaAddress: FC<ChooseAbhaAddressProps> = ({
   goTo,
 }) => {
   const { t } = useTranslation(I18NNAMESPACE);
+  const { facilityId } = useLinkAbhaNumberContext();
 
   const [suggestions, setSuggestions] = useState<string[]>([]);
 
@@ -2189,7 +2262,10 @@ const ChooseAbhaAddress: FC<ChooseAbhaAddressProps> = ({
         setSuggestions(data.abha_addresses);
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_fetching_abha_address_suggestions")));
+    },});
 
   useEffect(() => {
     if (!memory?.transactionId) {
@@ -2214,14 +2290,18 @@ const ChooseAbhaAddress: FC<ChooseAbhaAddressProps> = ({
         goTo("show-abha-profile");
       }
     },
-  });
+  
+    onError: (error) => {
+      toast.error(errorMessage(error, t("abha_address_created_error")));
+    },});
 
   function onSubmit(values: ChooseAbhaAddressFormValues) {
-    if (!memory?.transactionId) return;
+    if (!memory?.transactionId || !facilityId) return;
 
     enrollAbhaAddressMutation.mutate({
       abha_address: values.abhaAddress,
       transaction_id: memory.transactionId,
+      facility: facilityId,
     });
   }
 
