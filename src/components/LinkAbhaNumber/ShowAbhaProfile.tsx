@@ -16,26 +16,32 @@ import { AbhaNumber } from "@/types/abhaNumber";
 import { Button } from "../ui/button";
 import { I18NNAMESPACE } from "@/lib/constants";
 import { apis } from "@/apis";
+import { errorMessage } from "@/apis/request";
 import { toast } from "@/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 type ShowAbhaProfileProps = {
   abhaNumber: AbhaNumber;
+  facilityId?: string;
 };
 
 type FormMemory = {
   abhaNumber: AbhaNumber;
 };
 
-export const ShowAbhaProfile: FC<ShowAbhaProfileProps> = ({ abhaNumber }) => {
+export const ShowAbhaProfile: FC<ShowAbhaProfileProps> = ({
+  abhaNumber,
+  facilityId,
+}) => {
+  const { t } = useTranslation(I18NNAMESPACE);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const { currentStep } = useMultiStepForm<FormMemory>(
     [
       {
         id: "show-abha-profile",
-        element: <AbhaProfile {...({} as AbhaProfileProps)} />,
+        element: <AbhaProfile {...({ facilityId } as AbhaProfileProps)} />,
       },
     ],
     {
@@ -49,15 +55,14 @@ export const ShowAbhaProfile: FC<ShowAbhaProfileProps> = ({ abhaNumber }) => {
         <DrawerTrigger asChild>
           <Button type="button" variant="outline">
             <IdCardIcon />
-            Show ABHA Profile
+            {t("show_abha_profile")}
           </Button>
         </DrawerTrigger>
         <DrawerContent size="md">
           <DrawerHeader showCloseButton className="px-4">
-            <DrawerTitle>Abha Profile</DrawerTitle>
+            <DrawerTitle>{t("abha_profile")}</DrawerTitle>
             <DrawerDescription>
-              View and manage your ABHA profile details for better healthcare
-              access.
+              {t("abha_profile_description")}
             </DrawerDescription>
           </DrawerHeader>
           <DrawerBody>{currentStep}</DrawerBody>
@@ -78,16 +83,22 @@ const Detail = ({ label, children }: { label: string; children: ReactNode }) => 
 );
 
 export type AbhaProfileProps = InjectedStepProps<FormMemory> & {
+  facilityId?: string;
   onSuccess?: (abhaNumber: AbhaNumber) => void;
 };
 
-export const AbhaProfile: FC<AbhaProfileProps> = ({ memory, onSuccess }) => {
+export const AbhaProfile: FC<AbhaProfileProps> = ({
+  memory,
+  facilityId,
+  onSuccess,
+}) => {
   const { t } = useTranslation(I18NNAMESPACE);
 
   const { mutate: downloadAbhaCard } = useMutation({
     mutationFn: (type: "pdf" | "png") => {
       return apis.healthId.getAbhaCard({
         abha_id: memory?.abhaNumber.abha_number,
+        facility: facilityId,
         type,
       });
     },
@@ -128,13 +139,16 @@ export const AbhaProfile: FC<AbhaProfileProps> = ({ memory, onSuccess }) => {
         });
       }
     },
+    onError: (error) => {
+      toast.error(errorMessage(error, t("error_downloading_abha_card")));
+    },
   });
 
   const abha = memory?.abhaNumber;
   const identity = (
     <>
       <Detail label={t("abha_number")}>{abha?.abha_number}</Detail>
-      <Detail label={t("abha_address")}>{abha?.health_id}</Detail>
+      <Detail label={t("abha_address")}>{abha?.abha_address}</Detail>
       <Detail label={t("full_name")}>{abha?.name}</Detail>
       <div className="grid grid-cols-2 gap-4">
         <Detail label={t("date_of_birth")}>{abha?.date_of_birth}</Detail>
@@ -150,7 +164,7 @@ export const AbhaProfile: FC<AbhaProfileProps> = ({ memory, onSuccess }) => {
           <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
             <img
               src={`data:image/png;base64,${abha.profile_photo}`}
-              alt={`${abha.name}'s photo`}
+              alt={t("abha_profile_photo_alt", { name: abha.name })}
               className="h-60 w-48 rounded-lg border border-border object-cover"
             />
             <div className="flex flex-col gap-4">{identity}</div>
@@ -197,7 +211,7 @@ export const AbhaProfile: FC<AbhaProfileProps> = ({ memory, onSuccess }) => {
             className="w-full"
             onClick={() => {
               if (!memory?.abhaNumber) {
-                toast.error("No ABHA number found");
+                toast.error(t("no_abha_number_found"));
                 return;
               }
               onSuccess(memory.abhaNumber);
