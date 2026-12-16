@@ -28,6 +28,9 @@ const manifest = {
     InvoiceRecordPaymentOptions: lazy(
       () => import("./components/pluggables/InvoiceRecordPaymentOptions")
     ),
+    UserProfileSections: lazy(
+      () => import("./components/pluggables/UserProfileSections")
+    ),
   },
   navItems: [],
   // host prefixes /facility/<id>; the sidebar shows the name verbatim
