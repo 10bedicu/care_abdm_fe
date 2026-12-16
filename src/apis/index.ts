@@ -10,6 +10,7 @@ import { APIError, queryString, request } from "./request";
 import { AbhaLoginAccount, AbhaNumber } from "@/types/abhaNumber";
 import { GovtOrganization } from "@/types/govtOrganization";
 import { HealthFacility } from "@/types/healthFacility";
+import { HealthProfessional } from "@/types/healthProfessional";
 import { HealthInformation } from "@/types/healthInformation";
 import { PaginatedResponse } from "./types";
 import { Patient } from "@/types/patient";
@@ -142,6 +143,34 @@ export const apis = {
         `/api/abdm/health_facility/${facilityId}/register_service/`,
         {
           method: "POST",
+        }
+      );
+    },
+  },
+
+  healthProfessional: {
+    get: async (userId: string) => {
+      return await request<HealthProfessional>(
+        `/api/abdm/health_professional/${userId}/`
+      );
+    },
+
+    create: async (body: { user: string; hp_id: string }) => {
+      return await request<HealthProfessional>(
+        "/api/abdm/health_professional/",
+        {
+          method: "POST",
+          body: JSON.stringify(body),
+        }
+      );
+    },
+
+    partialUpdate: async (userId: string, body: { hp_id: string }) => {
+      return await request<HealthProfessional>(
+        `/api/abdm/health_professional/${userId}/`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(body),
         }
       );
     },
